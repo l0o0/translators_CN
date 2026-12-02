@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-09-29 02:39:33"
+	"lastUpdated": "2026-12-02 16:20:00"
 }
 
 /*
@@ -36,14 +36,14 @@ function detectWeb(doc, _url) {
 	if (doctop) {
 		Z.monitorDOMChanges(doctop, { childList: true, subtree: true });
 	}
-	const dbcode = attr(doc, paramsMap.dbcode, 'value');
+	const { dbcode } = getParams(doc);
 	for (const lang in exports.typeMap) {
 		const type = exports.typeMap[lang][dbcode];
 		if (type) return type;
 	}
-	for (const map of Object.values(exports.typeMap)) {
-		const type = map[dbcode];
-		if (type) return type;
+	const resource = attr(doc, '#paramresource', 'value').toUpperCase();
+	if (resource && resourceTypeMap[resource]) {
+		return resourceTypeMap[resource];
 	}
 	if (getSearchResults(doc, true)) {
 		return 'multiple';
@@ -249,10 +249,7 @@ async function scrapeMain(doc, url) {
 		row => removeNode(row, '[class^="rowtit"]'),
 		doc.createElement('div')
 	);
-	const params = {};
-	for (const [key, selector] of Object.entries(paramsMap)) {
-		params[key] = attr(doc, selector, 'value');
-	}
+	const params = getParams(doc);
 	const totalInfo = {};
 	doc.querySelectorAll('.total-inform > span:not(:last-child)').forEach((elm) => {
 		const match = /^(?<label>.+)：(?<value>.+)$/.exec(elm.innerText);
@@ -562,6 +559,50 @@ const paramsMap = {
 	dbcode: '#paramdbcode',
 	dbname: '#paramdbname',
 };
+
+const resourceTypeMap = {
+	JOURNAL: 'journalArticle',
+	'JOURNAL-W': 'journalArticle',
+	DISSERTATION: 'thesis',
+	'DISSERTATION-M': 'thesis',
+	'DISSERTATION-D': 'thesis',
+	CONFERENCE: 'conferencePaper',
+	'CONFERENCE-C': 'conferencePaper',
+	'CONFERENCE-I': 'conferencePaper',
+	NEWSPAPER: 'newspaperArticle',
+	PATENT: 'patent',
+	STANDARD: 'standard',
+	ACHIEVEMENTS: 'report',
+	BOOK: 'book',
+};
+
+function getParams(doc) {
+	const params = {};
+	for (const [key, selector] of Object.entries(paramsMap)) {
+		params[key] = attr(doc, selector, 'value');
+	}
+	if (!params.filename) {
+		params.filename = attr(doc, '#param-filename', 'value');
+	}
+	if (!params.dbcode || !params.dbname || !params.filename) {
+		const noteHref = attr(doc, '.btn-note a[href*="dbcode="]', 'href')
+			|| attr(doc, 'a[href*="dbcode="][href*="filename="]', 'href');
+		if (noteHref) {
+			try {
+				const baseUrl = doc.location ? doc.location.href : 'https://kns.cnki.net/';
+				const searchParams = new URL(noteHref, baseUrl).searchParams;
+				params.dbcode = params.dbcode || searchParams.get('dbcode') || '';
+				params.dbname = params.dbname || searchParams.get('tablename') || searchParams.get('dbname') || '';
+				params.filename = params.filename || searchParams.get('filename') || '';
+			}
+			catch (e) {
+				Z.debug(`Failed to parse params from link: ${noteHref}`);
+				Z.debug(e);
+			}
+		}
+	}
+	return params;
+}
 
 /*
  In the following comments,
