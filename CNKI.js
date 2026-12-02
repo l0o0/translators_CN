@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-09-29 02:39:33"
+	"lastUpdated": "2026-12-02 16:03:10"
 }
 
 /*
@@ -36,19 +36,8 @@ function detectWeb(doc, _url) {
 	if (doctop) {
 		Z.monitorDOMChanges(doctop, { childList: true, subtree: true });
 	}
-	const dbcode = attr(doc, paramsMap.dbcode, 'value');
-	for (const lang in exports.typeMap) {
-		const type = exports.typeMap[lang][dbcode];
-		if (type) return type;
-	}
-	for (const map of Object.values(exports.typeMap)) {
-		const type = map[dbcode];
-		if (type) return type;
-	}
-	if (getSearchResults(doc, true)) {
-		return 'multiple';
-	}
-	return false;
+	return getItemType(getArticleParams(doc).dbcode)
+		|| (getSearchResults(doc, true) ? 'multiple' : false);
 }
 
 function getSearchResults(doc, checkOnly) {
@@ -87,9 +76,8 @@ function getSearchResults(doc, checkOnly) {
 	for (const page of multiplePage) {
 		if (page.path.test(doc.location.href)) {
 			const target = doc.querySelector(page.dynamicElm);
-			if (target) {
-				Z.monitorDOMChanges(target, { childList: true, subtree: true });
-			}
+			if (!target) return false;
+			Z.monitorDOMChanges(target, { childList: true, subtree: true });
 			const items = {};
 			let found = false;
 			// Compatiblity with old browser that doesn't support `:has()` selector
@@ -99,12 +87,12 @@ function getSearchResults(doc, checkOnly) {
 				const row = rows[i];
 				// Ensure compatibility with multi-item pages on subsites (e.g., CHKD)
 				// Replace `uniplatform` parameter to redirect to the main site
-				const href = page.href(row).replace(/(&uniplatform=)([A-Z]+)/, '$1NZKPT');
-				const title = `【${i + 1}】 ${page.title(row)}`;
+				const href = page.href(row)?.replace(/(&uniplatform=)([A-Z]+)/, '$1NZKPT');
+				const title = page.title(row);
 				if (!href || !title) continue;
 				if (checkOnly) return true;
 				found = true;
-				items[href] = title;
+				items[href] = `【${i + 1}】 ${title}`;
 			}
 			return found ? items : false;
 		}
@@ -224,7 +212,9 @@ async function scrapeSearch(item) {
 }
 
 async function scrapeMain(doc, url) {
-	const itemType = detectWeb(doc, url);
+	const params = getArticleParams(doc);
+	const itemType = getItemType(params.dbcode);
+	if (!itemType) return;
 	let rows = [];
 	try {
 		rows = doc.querySelectorAll('.main .container :has(>[class^="rowtit"])');
@@ -249,10 +239,6 @@ async function scrapeMain(doc, url) {
 		row => removeNode(row, '[class^="rowtit"]'),
 		doc.createElement('div')
 	);
-	const params = {};
-	for (const [key, selector] of Object.entries(paramsMap)) {
-		params[key] = attr(doc, selector, 'value');
-	}
 	const totalInfo = {};
 	doc.querySelectorAll('.total-inform > span:not(:last-child)').forEach((elm) => {
 		const match = /^(?<label>.+)：(?<value>.+)$/.exec(elm.innerText);
@@ -271,11 +257,14 @@ async function scrapeMain(doc, url) {
 			? `https://link.cnki.net/doi/${doi}`
 			: `https://doi.org/${doi}`;
 	}
-	else {
+	else if (params.dbcode && params.dbname && params.filename) {
 		newItem.url = 'https://kns.cnki.net/KCMS/detail/detail.aspx?'
-			+ `dbcode=${params.dbcode}`
-			+ `&dbname=${params.dbname}`
-			+ `&filename=${params.filename}`;
+			+ `dbcode=${encodeURIComponent(params.dbcode)}`
+			+ `&dbname=${encodeURIComponent(params.dbname)}`
+			+ `&filename=${encodeURIComponent(params.filename)}`;
+	}
+	else {
+		newItem.url = url;
 	}
 	newItem.language = detectLanguage(params.dbcode);
 	setExtra(newItem, 'CNKICite', innerText(doc, '#RefAuthorArea .num') || innerText(doc, '#citations+span').slice(1, -1));
@@ -286,14 +275,11 @@ async function scrapeMain(doc, url) {
 		case 'journalArticle': {
 			const pubInfo = ZU.trimInternal(innerText(doc, '.top-tip'));
 			const match = /^(?<publicationTitle>.+?)\s?\.\s?(?<year>\d{4})?\s?(,(?<volume>\d+))?\s?(\(0*(?<issue>\d+)\))?\s?(:(?<pages>[\d,\s-]+))?/.exec(pubInfo);
-			newItem.publicationTitle = match.groups.publicationTitle.replace(/\((\p{Unified_Ideograph}+)\)$/u, '（$1）');
-			newItem.date = match.groups.year;
-			newItem.volume = match.groups.volume;
-			newItem.issue = match.groups.issue;
-			newItem.pages = match.groups.pages;
-			if (!newItem.pages) {
-				newItem.pages = totalInfo.页码;
-			}
+			newItem.publicationTitle = (match?.groups.publicationTitle || pubInfo).replace(/\((\p{Unified_Ideograph}+)\)$/u, '（$1）');
+			newItem.date = match?.groups.year;
+			newItem.volume = match?.groups.volume;
+			newItem.issue = match?.groups.issue;
+			newItem.pages = match?.groups.pages || totalInfo.页码;
 			if (doc.querySelector('.icon-shoufa')) {
 				setExtra(newItem, 'Status', 'advance online publication');
 				newItem.date = ZU.strToISO(text(doc, '.head-time'));
@@ -525,9 +511,11 @@ async function scrapeMain(doc, url) {
 }
 
 async function getItemFromAPI(doc) {
-	Z.debug('use API: GetExport');
 	const postUrl = attr(doc, '#export-url', 'value');
-	const postData = `filename=${attr(doc, '#export-id', 'value')}`
+	const exportID = attr(doc, '#export-id', 'value');
+	if (!postUrl || !exportID) return null;
+	Z.debug('use API: GetExport');
+	const postData = `filename=${exportID}`
 		+ `&uniplatform=${exports.uniplatform}`
 		// Although there are two data formats that are redundant, it can make the request more "ordinary" to server.
 		+ '&displaymode=GBTREFER%2Celearning%2CEndNote';
@@ -541,11 +529,10 @@ async function getItemFromAPI(doc) {
 			}
 		}
 	);
-	if (!respond.data || !respond.data.length) {
-		return null;
-	}
+	const refer = respond?.data?.[2]?.value?.[0];
+	if (typeof refer !== 'string' || !refer.trim()) return null;
 	let item = {};
-	const referText = respond.data[2].value[0].replace(/<br>/g, '\n');
+	const referText = refer.replace(/<br>/g, '\n');
 	const translator = Z.loadTranslator('import');
 	// CNKI Refer
 	translator.setTranslator('7b6b135a-ed39-4d90-8e38-65516671c5bc');
@@ -562,6 +549,23 @@ const paramsMap = {
 	dbcode: '#paramdbcode',
 	dbname: '#paramdbname',
 };
+
+function getArticleParams(doc) {
+	const noteHref = attr(doc, 'li.btn-note > a', 'href');
+	const noteParams = noteHref && new URL(noteHref, doc.location.href).searchParams;
+	const params = {};
+	for (const [key, selector] of Object.entries(paramsMap)) {
+		params[key] = noteParams?.get(key) || attr(doc, selector, 'value') || '';
+	}
+	return params;
+}
+
+function getItemType(dbcode) {
+	for (const map of Object.values(exports.typeMap)) {
+		if (Object.hasOwn(map, dbcode)) return map[dbcode];
+	}
+	return false;
+}
 
 /*
  In the following comments,

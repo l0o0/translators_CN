@@ -370,7 +370,7 @@
     "trends": [
       {
         "author": "jiaojiaodubai",
-        "date": "2026-11-19 01:43:03 +0800",
+        "date": "2026-11-18 17:43:26 +0000",
         "message": "Change translatorID for CNKI.js"
       },
       {
@@ -1242,7 +1242,7 @@
       "inRepository": true,
       "translatorType": 4,
       "browserSupport": "gcsibv",
-      "lastUpdated": "2026-03-14 07:06:41"
+      "lastUpdated": "2026-12-02 16:09:36"
     },
     "testCases": [
       {
@@ -1769,19 +1769,19 @@
     "zhLabel": "中国医院知识总库",
     "trends": [
       {
+        "author": "l0o0",
+        "date": "2026-12-03 00:11:37 +0800",
+        "message": "fix: Fix CNKI article scraping and refresh CHKD translator"
+      },
+      {
         "author": "jiaojiaodubai",
-        "date": "2026-11-19 01:43:03 +0800",
+        "date": "2026-11-18 17:43:26 +0000",
         "message": "Change translatorID for CNKI.js"
       },
       {
         "author": "jiaojiaodubai",
         "date": "2026-03-28 18:45:18 +0000",
         "message": "improve compatiblity"
-      },
-      {
-        "author": "jiaojiaodubai",
-        "date": "2026-03-18 17:53:23 +0000",
-        "message": "rewrite CNKI; update CNKI KHD, CNKI Scholar; add CNKI Oversea"
       }
     ]
   },
@@ -4777,7 +4777,7 @@
       "inRepository": true,
       "translatorType": 4,
       "browserSupport": "gcsibv",
-      "lastUpdated": "2026-09-29 02:39:33"
+      "lastUpdated": "2026-12-02 16:03:10"
     },
     "testCases": [
       {
@@ -5580,19 +5580,19 @@
     "zhLabel": "中国知网",
     "trends": [
       {
+        "author": "l0o0",
+        "date": "2026-12-03 00:11:37 +0800",
+        "message": "fix: Fix CNKI article scraping and refresh CHKD translator"
+      },
+      {
         "author": "jiaojiaodubai",
-        "date": "2026-11-19 01:43:03 +0800",
+        "date": "2026-11-18 17:43:26 +0000",
         "message": "Change translatorID for CNKI.js"
       },
       {
         "author": "jiaojiaodubai",
         "date": "2026-09-29 02:45:51 +0000",
         "message": "feat: better handling for filtered search results"
-      },
-      {
-        "author": "jiaojiaodubai",
-        "date": "2026-09-26 18:31:48 +0000",
-        "message": "add dbcode"
       }
     ]
   },

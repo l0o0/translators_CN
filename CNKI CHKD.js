@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-03-14 07:06:41"
+	"lastUpdated": "2026-12-02 16:09:36"
 }
 
 /*
