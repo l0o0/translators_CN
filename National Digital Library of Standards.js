@@ -226,6 +226,7 @@ var testCases = [
 				"libraryCatalog": "国家标准馆",
 				"number": "ISO/IEC 23090-24:2025/Amd 1:2026",
 				"organization": "国际组织-国际标准化组织",
+				"shortTitle": "Information technology — Coded representation of immersive media — Part 24",
 				"status": "现行",
 				"url": "https://www.ndls.org.cn/standard/detail/2ac520b3426d21941d4b8e232271b7cd",
 				"attachments": [
