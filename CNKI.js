@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-02 16:03:10"
+	"lastUpdated": "2026-12-03 06:51:16"
 }
 
 /*
@@ -36,7 +36,7 @@ function detectWeb(doc, _url) {
 	if (doctop) {
 		Z.monitorDOMChanges(doctop, { childList: true, subtree: true });
 	}
-	return getItemType(getArticleParams(doc).dbcode)
+	return getItemType(doc, getArticleParams(doc).dbcode)
 		|| (getSearchResults(doc, true) ? 'multiple' : false);
 }
 
@@ -213,7 +213,7 @@ async function scrapeSearch(item) {
 
 async function scrapeMain(doc, url) {
 	const params = getArticleParams(doc);
-	const itemType = getItemType(params.dbcode);
+	const itemType = getItemType(doc, params.dbcode);
 	if (!itemType) return;
 	let rows = [];
 	try {
@@ -550,19 +550,57 @@ const paramsMap = {
 	dbname: '#paramdbname',
 };
 
+const resourceTypeMap = {
+	JOURNAL: 'journalArticle',
+	'JOURNAL-W': 'journalArticle',
+	DISSERTATION: 'thesis',
+	'DISSERTATION-M': 'thesis',
+	'DISSERTATION-D': 'thesis',
+	CONFERENCE: 'conferencePaper',
+	'CONFERENCE-C': 'conferencePaper',
+	'CONFERENCE-I': 'conferencePaper',
+	NEWSPAPER: 'newspaperArticle',
+	PATENT: 'patent',
+	STANDARD: 'standard',
+	ACHIEVEMENTS: 'report',
+	BOOK: 'book',
+};
+
 function getArticleParams(doc) {
-	const noteHref = attr(doc, 'li.btn-note > a', 'href');
-	const noteParams = noteHref && new URL(noteHref, doc.location.href).searchParams;
 	const params = {};
 	for (const [key, selector] of Object.entries(paramsMap)) {
-		params[key] = noteParams?.get(key) || attr(doc, selector, 'value') || '';
+		params[key] = attr(doc, selector, 'value');
+	}
+	params.filename ||= attr(doc, '#param-filename', 'value');
+	if (params.dbcode && params.dbname && params.filename) return params;
+
+	const noteHref = attr(doc, '.btn-note a[href*="dbcode="]', 'href');
+	// Other links in the article header can provide identifiers when the note button is absent.
+	const href = noteHref || (doc.querySelector('.wx-tit > h1')
+		&& attr(doc, '.doc-top a[href*="dbcode="][href*="filename="]', 'href'));
+	if (!href) return params;
+
+	try {
+		const query = new URL(href, doc.location.href).searchParams;
+		const filename = query.get('filename');
+		if (!noteHref && params.filename && filename !== params.filename) return params;
+		params.dbcode ||= query.get('dbcode') || '';
+		params.dbname ||= query.get('tablename') || query.get('dbname') || '';
+		params.filename ||= filename || '';
+	}
+	catch (e) {
+		Z.debug(e);
 	}
 	return params;
 }
 
-function getItemType(dbcode) {
+function getItemType(doc, dbcode) {
 	for (const map of Object.values(exports.typeMap)) {
 		if (Object.hasOwn(map, dbcode)) return map[dbcode];
+	}
+	if (doc.querySelector('.wx-tit > h1')) {
+		const resource = attr(doc, '#paramresource', 'value').toUpperCase();
+		if (Object.hasOwn(resourceTypeMap, resource)) return resourceTypeMap[resource];
 	}
 	return false;
 }
