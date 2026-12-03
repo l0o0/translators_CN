@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-02 16:30:00"
+	"lastUpdated": "2026-12-03 06:56:00"
 }
 
 /*
@@ -53,8 +53,8 @@ function getSearchResults(doc, checkOnly) {
 		const link = row.querySelector('a.title[href*="/standard/detail/"]');
 		if (!link) continue;
 		const href = link.href;
-		const number = ZU.trimInternal(link.textContent);
-		const subtitle = ZU.trimInternal(text(row, '.title2'));
+		const number = innerText(row, 'a.title[href*="/standard/detail/"]');
+		const subtitle = innerText(row, '.title2');
 		const title = subtitle ? `${number} ${subtitle}` : number;
 		if (!href || !title) continue;
 		if (checkOnly) return true;
@@ -78,57 +78,21 @@ async function doWeb(doc, url) {
 }
 
 async function scrape(doc, url = doc.location.href) {
+	const data = getLabeledData(
+		doc.querySelectorAll('.info-item-1-info > div, .info-text > div'),
+		row => innerText(row, '.title').replace(/[：:]$/, '')
+			|| (row.firstChild ? row.firstChild.textContent.trim().replace(/[：:]$/, '') : ''),
+		row => row.querySelector('.text') || row.querySelector('span')
+	);
+
 	const newItem = new Z.Item('standard');
-	newItem.url = url;
-	newItem.number = ZU.trimInternal(text(doc, '.info-item-1-title .title'));
-	newItem.status = ZU.trimInternal(text(doc, '.info-item-1-title .label'));
-	newItem.title = ZU.trimInternal(text(doc, '.info-item-1-content-title'));
-	const descTitle = ZU.trimInternal(text(doc, '.info-item-1-content-desc'));
-	newItem.language = /\p{Unified_Ideograph}/u.test(newItem.title) ? 'zh-CN' : 'en';
-	newItem.libraryCatalog = '国家标准馆';
+	newItem.title = innerText(doc, '.info-item-1-content-title');
 
-	const extra = [];
-	if (descTitle && descTitle != newItem.title) {
-		if (newItem.language == 'zh-CN') {
-			extra.push(`Original Title: ${descTitle}`);
-		}
-		else {
-			extra.push(`Translated Title: ${descTitle}`);
-		}
-	}
-
-	// Publish date and implementation date
-	const dateRows = doc.querySelectorAll('.info-item-1-info > div');
-	for (const row of dateRows) {
-		const label = ZU.trimInternal(row.textContent);
-		const val = ZU.trimInternal(text(row, 'span'));
-		if (!val) continue;
-		if (label.startsWith('发布日期')) {
-			newItem.date = ZU.strToISO(val);
-		}
-		else if (label.startsWith('实施日期')) {
-			extra.push(`Apply Date: ${ZU.strToISO(val)}`);
-		}
-	}
-
-	// Structured metadata rows
-	const infoMap = {};
-	const infoRows = doc.querySelectorAll('.info-text > div');
-	for (const row of infoRows) {
-		const label = ZU.trimInternal(text(row, '.title')).replace(/[：:]$/, '');
-		const value = ZU.trimInternal(text(row, '.text'));
-		if (label && value) {
-			infoMap[label] = value;
-		}
-	}
-
-	if (infoMap['发布单位或类别']) {
-		newItem.organization = infoMap['发布单位或类别'];
-	}
-	if (infoMap['归口单位']) {
-		newItem.committee = infoMap['归口单位'];
-		for (const name of infoMap['归口单位'].split(/[、;；]\s*/)) {
-			const clean = ZU.trimInternal(name);
+	const organization = data('发布单位或类别');
+	const committee = data('归口单位');
+	if (committee) {
+		for (const name of committee.split(/[、;；]\s*/)) {
+			const clean = name.trim();
 			if (clean) {
 				newItem.creators.push({
 					lastName: clean,
@@ -138,23 +102,47 @@ async function scrape(doc, url = doc.location.href) {
 			}
 		}
 	}
-	else if (infoMap['发布单位或类别']) {
+	else if (organization) {
 		newItem.creators.push({
-			lastName: infoMap['发布单位或类别'],
+			lastName: organization,
 			creatorType: 'author',
 			fieldMode: 1
 		});
 	}
 
-	if (infoMap['CCS分类']) {
-		const ccsMatch = /^[A-Z]\d+/.exec(infoMap['CCS分类']);
-		extra.push(`CCS: ${ccsMatch ? ccsMatch[0] : infoMap['CCS分类']}`);
-	}
-	if (infoMap['ICS分类']) {
-		const icsMatch = /^[\d.]+/.exec(infoMap['ICS分类']);
-		extra.push(`ICS: ${icsMatch ? icsMatch[0] : infoMap['ICS分类']}`);
-	}
+	newItem.organization = organization;
+	newItem.committee = committee;
+	newItem.number = innerText(doc, '.info-item-1-title .title');
+	newItem.status = innerText(doc, '.info-item-1-title .label');
+	newItem.date = ZU.strToISO(data('发布日期'));
+	newItem.language = /\p{Unified_Ideograph}/u.test(newItem.title) ? 'zh-CN' : 'en';
+	newItem.url = url;
+	newItem.libraryCatalog = '国家标准馆';
 
+	const extra = [];
+	const descTitle = innerText(doc, '.info-item-1-content-desc');
+	if (descTitle && descTitle != newItem.title) {
+		if (newItem.language == 'zh-CN') {
+			extra.push(`Original Title: ${descTitle}`);
+		}
+		else {
+			extra.push(`Translated Title: ${descTitle}`);
+		}
+	}
+	const applyDate = data('实施日期');
+	if (applyDate) {
+		extra.push(`Apply Date: ${ZU.strToISO(applyDate)}`);
+	}
+	const ccs = data('CCS分类');
+	if (ccs) {
+		const ccsMatch = /^[A-Z]\d+/.exec(ccs);
+		extra.push(`CCS: ${ccsMatch ? ccsMatch[0] : ccs}`);
+	}
+	const ics = data('ICS分类');
+	if (ics) {
+		const icsMatch = /^[\d.]+/.exec(ics);
+		extra.push(`ICS: ${icsMatch ? icsMatch[0] : ics}`);
+	}
 	if (extra.length) {
 		newItem.extra = extra.join('\n');
 	}
@@ -164,6 +152,23 @@ async function scrape(doc, url = doc.location.href) {
 		document: doc
 	});
 	newItem.complete();
+}
+
+function getLabeledData(rows, labelGetter, dataGetter) {
+	const labeledElm = {};
+	for (const row of rows) {
+		const label = labelGetter(row);
+		if (label) {
+			labeledElm[label] = dataGetter(row);
+		}
+	}
+	return (label) => {
+		const targetElm = labeledElm[label];
+		if (!targetElm) return '';
+		return targetElm.innerText
+			? targetElm.innerText.trim()
+			: ZU.trimInternal(targetElm.textContent);
+	};
 }
 
 /** BEGIN TEST CASES **/
