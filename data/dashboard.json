@@ -4777,7 +4777,7 @@
       "inRepository": true,
       "translatorType": 4,
       "browserSupport": "gcsibv",
-      "lastUpdated": "2026-12-02 16:03:10"
+      "lastUpdated": "2026-12-03 06:51:16"
     },
     "testCases": [
       {
@@ -5581,18 +5581,18 @@
     "trends": [
       {
         "author": "l0o0",
+        "date": "2026-12-03 14:52:02 +0800",
+        "message": "Merge PR #1019: support updated CNKI article identifiers"
+      },
+      {
+        "author": "DanielSong",
+        "date": "2026-12-03 00:20:34 +0800",
+        "message": "fix(CNKI): fallback to note link and #paramresource when #paramdbcode is absent"
+      },
+      {
+        "author": "l0o0",
         "date": "2026-12-02 16:12:08 +0000",
         "message": "fix: Fix CNKI article scraping and refresh CHKD translator"
-      },
-      {
-        "author": "jiaojiaodubai",
-        "date": "2026-11-18 17:43:26 +0000",
-        "message": "Change translatorID for CNKI.js"
-      },
-      {
-        "author": "jiaojiaodubai",
-        "date": "2026-09-29 02:45:51 +0000",
-        "message": "feat: better handling for filtered search results"
       }
     ]
   },
