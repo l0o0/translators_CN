@@ -164,10 +164,7 @@ function getLabeledData(rows, labelGetter, dataGetter) {
 	}
 	return (label) => {
 		const targetElm = labeledElm[label];
-		if (!targetElm) return '';
-		return targetElm.innerText
-			? targetElm.innerText.trim()
-			: ZU.trimInternal(targetElm.textContent);
+		return targetElm ? ZU.trimInternal(targetElm.innerText || targetElm.textContent) : '';
 	};
 }
 
