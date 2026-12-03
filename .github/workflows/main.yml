@@ -1,47 +1,64 @@
 name: Auto update translator metadata
-on: 
+on:
   push:
     branches:
       - master
       - test
-    
     paths:
       - '*.js'
+      - 'data/updateJSON.js'
+      - '.github/workflows/main.yml'
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: translator-metadata-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/test'
     runs-on: ubuntu-latest
     steps:
-    # copy git 仓库到虚拟机上
-    - name: 'Checkout codes'
-      uses: actions/checkout@v3
-      with:
-        fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
 
-    # fix fatal: ambiguous argument 'HEAD~1': unknown revision or path not in the working tree.
-    - run: git checkout master
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
 
-    - name: Install Node
-      uses: actions/setup-node@v2
-      with:
-        node-version: 17
-    
-    # Local via act
-    - name: Install packages for act
-      if: env.ACT == 'true'
-      run: apt update && apt install -y xvfb git rsync
+      - name: Generate and publish metadata
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-    - name: Install node packages
-      run: npm ci
+          for attempt in 1 2 3; do
+            git fetch origin "refs/heads/$GITHUB_REF_NAME"
+            git switch --discard-changes -C publish-metadata FETCH_HEAD
+            base=$(git rev-parse HEAD)
+            npm ci
+            node data/updateJSON.js
+            git add -- data/data.json data/dashboard.json data/translators.json
+            if git diff --cached --quiet; then
+              echo 'Translator metadata is up to date.'
+              exit 0
+            fi
 
-    - name: Update metadata
-      run: |
-        node data/updateJSON.js
+            git commit -m 'chore: update translator metadata'
+            if git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then
+              exit 0
+            fi
 
-    - name: Amend to original commit
-      run: |
-        git config --global user.name "GitHub Actions Bot"
-        git config --global user.email "actions@github.com"
-        git add data/*.json
-        git commit --amend --no-edit
-        git push origin HEAD --force
+            git fetch origin "refs/heads/$GITHUB_REF_NAME"
+            if [ "$(git rev-parse FETCH_HEAD)" = "$base" ]; then
+              echo 'Metadata push failed without a concurrent branch update.' >&2
+              exit 1
+            fi
+            echo "Branch changed during metadata generation (attempt $attempt of 3)."
+          done
+          exit 1
