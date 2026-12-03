@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-03 06:56:00"
+	"lastUpdated": "2026-12-03 07:22:00"
 }
 
 /*
@@ -68,7 +68,7 @@ async function doWeb(doc, url) {
 	if (detectWeb(doc, url) == 'multiple') {
 		const items = await Z.selectItems(getSearchResults(doc, false));
 		if (!items) return;
-		for (const itemUrl of Object.keys(items)) {
+		for (const itemUrl in items) {
 			await scrape(await requestDocument(itemUrl), itemUrl);
 		}
 	}
@@ -87,8 +87,11 @@ async function scrape(doc, url = doc.location.href) {
 
 	const newItem = new Z.Item('standard');
 	newItem.title = innerText(doc, '.info-item-1-content-title');
+	newItem.language = /\p{Unified_Ideograph}/u.test(newItem.title) ? 'zh-CN' : 'en';
 
-	const organization = data('发布单位或类别');
+	const publisherOrCategory = data('发布单位或类别').replace(/^[^-]+-/, '');
+	const isCategory = publisherOrCategory.endsWith('标准');
+	const organization = isCategory ? '' : publisherOrCategory;
 	const committee = data('归口单位');
 	if (committee) {
 		for (const name of committee.split(/[、;；]\s*/)) {
@@ -110,12 +113,19 @@ async function scrape(doc, url = doc.location.href) {
 		});
 	}
 
-	newItem.organization = organization;
+	if (organization) {
+		newItem.organization = organization;
+	}
 	newItem.committee = committee;
-	newItem.number = innerText(doc, '.info-item-1-title .title');
+	if (isCategory) {
+		newItem.type = publisherOrCategory;
+	}
+	const rawNumber = innerText(doc, '.info-item-1-title .title');
+	newItem.number = newItem.language == 'zh-CN'
+		? rawNumber.replace(/(\d)-(\d{4})\b/, '$1—$2')
+		: rawNumber;
 	newItem.status = innerText(doc, '.info-item-1-title .label');
 	newItem.date = ZU.strToISO(data('发布日期'));
-	newItem.language = /\p{Unified_Ideograph}/u.test(newItem.title) ? 'zh-CN' : 'en';
 	newItem.url = url;
 	newItem.libraryCatalog = '国家标准馆';
 
@@ -189,9 +199,9 @@ var testCases = [
 				"extra": "Original Title: Information technology—Evaluation indicators for data quality\nApply Date: 2027-05-01\nCCS: L70\nICS: 35.240.01",
 				"language": "zh-CN",
 				"libraryCatalog": "国家标准馆",
-				"number": "GB/T 36344-2026",
-				"organization": "中国-国家标准",
+				"number": "GB/T 36344—2026",
 				"status": "未生效",
+				"type": "国家标准",
 				"url": "https://www.ndls.org.cn/standard/detail/523daa4c77f4f2668599a30713c0c76b",
 				"attachments": [
 					{
@@ -225,7 +235,7 @@ var testCases = [
 				"language": "en",
 				"libraryCatalog": "国家标准馆",
 				"number": "ISO/IEC 23090-24:2025/Amd 1:2026",
-				"organization": "国际组织-国际标准化组织",
+				"organization": "国际标准化组织",
 				"shortTitle": "Information technology — Coded representation of immersive media — Part 24",
 				"status": "现行",
 				"url": "https://www.ndls.org.cn/standard/detail/2ac520b3426d21941d4b8e232271b7cd",
