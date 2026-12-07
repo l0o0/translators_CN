@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-03 06:51:16"
+	"lastUpdated": "2026-12-03 15:28:00"
 }
 
 /*
@@ -280,9 +280,21 @@ async function scrapeMain(doc, url) {
 			newItem.volume = match?.groups.volume;
 			newItem.issue = match?.groups.issue;
 			newItem.pages = match?.groups.pages || totalInfo.页码;
-			if (doc.querySelector('.icon-shoufa')) {
+			const onlineFirst = Boolean(doc.querySelector('.icon-shoufa'));
+			if (onlineFirst) {
 				setExtra(newItem, 'Status', 'advance online publication');
 				newItem.date = ZU.strToISO(text(doc, '.head-time'));
+			}
+			const onlineDay = normalizeOnlineAvailabilityDay(data([
+				'在线公开时间', '在线公开时间:', '在线公开日期', '在线公开日期:'
+			]));
+			if (onlineDay) {
+				setExtra(newItem, 'CNKI Online Availability Date', onlineDay);
+				// CNKI labels this as platform availability, not journal publication or online first.
+				// Refine a year-only date without changing the publication year or a known online-first date.
+				if (!onlineFirst && /^\d{4}$/.test(newItem.date) && onlineDay.slice(0, 4) === newItem.date) {
+					newItem.date = onlineDay;
+				}
 			}
 			setExtra(newItem, 'Fund', data('基金资助'));
 			const isTagged = doc.querySelector('#authorpart > span > a');
@@ -711,6 +723,22 @@ const typeMap = {
 	en: enTypeMap,
 	zh: zhTypeMap
 };
+
+function normalizeOnlineAvailabilityDay(value) {
+	const raw = value.normalize('NFKC').trim();
+	const numeric = /^(\d{4})-(\d{1,2})-(\d{1,2})(?=$|[Tt\s(])/.exec(raw);
+	const chinese = /^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日(?=$|[\s(])/.exec(raw);
+	const match = numeric || chinese;
+	if (!match) return '';
+	const [, y, m, d] = match;
+	const year = Number(y);
+	const month = Number(m);
+	const day = Number(d);
+	const date = new Date(Date.UTC(year, month - 1, day));
+	if (year < 1000 || date.getUTCFullYear() !== year
+		|| date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return '';
+	return y + '-' + m.padStart(2, '0') + '-' + d.padStart(2, '0');
+}
 
 function getLabeledData(rows, labelGetter, dataGetter, defaultElm) {
 	const labeledElm = {};
