@@ -1,0 +1,3 @@
+1  # Increment number when modifying file
+# IDs of deleted translators, one per line. The ESLint rule header-translator-id
+# and .ci/checkDeletedTxt.sh read this file, so keep it even when it has no IDs.
