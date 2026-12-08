@@ -27,13 +27,14 @@ jobs:
 
       - name: Check Issue Title Format
         run: |
-          if ! echo "${{ github.event.issue.title }}" | grep -Eq '^\[(New|Bug|Enhancement)\]: .+'; then
+          if ! echo "${ISSUE_TITLE}" | grep -Eq '^\[(New|Bug|Enhancement)\]: .+'; then
             gh issue edit ${{ github.event.issue.number }} --add-label invalid
             gh issue close ${{ github.event.issue.number }} --comment "标题格式不正确，已自动关闭 issue。\nTitle format is invalid. Expected format: [New|Bug|Enhancement]: description" --reason "completed"
             exit 0
           fi
         env:
           GH_TOKEN: ${{ github.token }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
 
       - name: Set Template Output or Skip
         id: set-template
